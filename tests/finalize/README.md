@@ -22,6 +22,7 @@ bash tests/finalize/run_all.sh t02      # one case, by name substring
 | `t03_canonical_not_atomized` | the canonical VCF keeps composite alleles and carries no `*` placeholders. |
 | `t04_golden_chr20_m5` | canonical **and** atomized sidecar both match the in-repo goldens under `golden/`. Local tier — skips without `resources/reg_test_files` and the control CRAM. |
 | `t05_partial_match_all_atoms` | a composite whose atoms are *partially* in the control is emitted whole, not as surviving atoms, and annotated `CO_ATOMS`. |
+| `t07_pileup_filter_wiring` | `--pileup-filter on` reaches the filter step after pileup annotation, `off` does not, and turning it on changes nothing but FILTER. Which codes fire where is `tests/pileup/test_filter.sh`. |
 
 ## What t02 is really guarding
 

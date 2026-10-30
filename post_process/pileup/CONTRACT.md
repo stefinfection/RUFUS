@@ -140,6 +140,29 @@ The conformance fixture deliberately contains one of each, asserted as blind. If
 scores them, the test fails — which is the point: an improvement should be noticed and the contract
 updated, not absorbed silently.
 
+## Filter codes
+
+`filter_from_pileup.sh` turns the annotations into FILTER codes. It runs only with
+`--pileup-filter on` (default `off`), and it is the only place the thresholds live:
+
+| Code | Fires when | Meaning |
+|---|---|---|
+| `PSB` | `FORMAT/SOR > 3` (SNV) or `> 10` (indel) | strand bias in the read-level 2x2 |
+| `PMQ` | `FORMAT/MQBZ < -12` | ALT-supporting reads map worse than REF reads |
+| `PBQ` | `FORMAT/BQBZ < -6` | ALT bases are lower quality than REF bases |
+
+The step is **add-only**: a code is appended to the record's existing FILTER, nothing else in the record
+changes, a record that trips nothing keeps its FILTER exactly (`.` stays `.`), and no record is dropped.
+A missing value never trips a code, composite alleles are never judged, and an `altonly` pileup (no
+reference reads) is passed through unfiltered, so everything the pileup cannot see is left to the k-mer
+filters. `PMQ` and `PBQ` compare ALT reads against REF reads at the same site rather than applying an
+absolute cutoff, so a call in a region where every read maps or sequences poorly is not penalised.
+
+The thresholds were set on COLO829 BLT50 (~176x) against COLO829BL, scoring RUFUS's raw pre-gate calls
+with the SMaHT COLO829 truth set: none of the three codes removed a truth call genome-wide. `SOR` uses
+GATK's hard-filter defaults; `BQBZ < -6` is the sensitivity-first choice (`-3` catches about a third of
+known false calls but costs ~1.5% of truth calls).
+
 ## Versioning
 
 `#contract_version` changes when a column's meaning changes or a column is removed. Adding a column

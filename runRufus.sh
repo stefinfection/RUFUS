@@ -177,10 +177,10 @@ s-n>] ...\n' "$0"
 	printf "\t%s\n" "-fq, --filterMinQ: Minimum base quality for filter step, any kmer with any bases lower than this quality will be ignored (default = 15)"
 	printf "\t%s\n" "-pl, --ParLowK: Lowest kmer count to be kept when counting parent jellyfish tables (default = 2, using 1 will SIGNIFICANTLY increase run time and is not advised)"
 	printf "\t%s\n" "-plct, --ParLowCovThreshold: k-mer count ceiling in controls below which a variant is flagged as low-coverage-parent/inherited (default = 7, set to 0 to disable, e.g. when using an assembly as the control)"
-	printf "\t%s\n" "-pu, --pileup: run the read-pileup annotation stage, 'auto' or 'off' (default: auto). Adds read counts (DP/AD/AF and bias statistics) alongside the k-mer statistics. Informational only -- nothing filters on them."
+	printf "\t%s\n" "-pu, --pileup: run the read-pileup annotation stage, 'auto' or 'off' (default: auto). Adds read counts (DP/AD/AF, SOR and bias statistics) alongside the k-mer statistics. Informational unless --pileup-filter on."
 	printf "\t%s\n" "--pileup-provider: pileup engine to use (default: bcftools)"
 	printf "\t%s\n" "--pileup-depth: max reads per site for the pileup (default: 10000). The old hard-coded 100 truncated every site in a 200x run."
-	printf "\t%s\n" "--pileup-filter: 'off' only. Reserved; phase 1 annotates and does not filter."
+	printf "\t%s\n" "--pileup-filter: 'off' or 'on' (default: off). 'on' appends pileup filter codes to FILTER: PSB (strand bias, SOR), PMQ (ALT reads map worse than REF), PBQ (ALT bases lower quality than REF). Add-only; no call is removed. Requires the pileup stage (-pu auto)."
 	printf "\t%s\n" "-hs, --hash_size: jellyfish initial hash size (-s) for the subject/control count step, e.g. 32G (default: 1G in region mode, 8G in whole-genome mode). Must match the -s used to build any pre-made control/DSA hash being merged against."
 	printf "\t%s\n" "-StJ: Stop run after jellyfish steps" #TODO: dont require reference and other non needed options if this is set
 	printf "\t%s\n" "-StH: Stop run after hash compare steps" #TODO: dont require reference and other non needed options if this is set
@@ -349,12 +349,10 @@ parse_commandline ()
 	--pileup-filter)
 		test $# -lt 2 && die "Missing value for the optional argument '$_key'." 1
 		_arg_pileup_filter="$2"
-		# The interface is fixed now so nobody has to guess what it will be called, but phase 1
-		# annotates only. Refusing 'on' loudly beats accepting it and silently not filtering.
+		# 'on' appends the pileup filter codes (PSB/PMQ/PBQ) to FILTER; the tags are written either way.
 		case "$_arg_pileup_filter" in
-			off) ;;
-			on)  die "--pileup-filter on is not implemented yet: the pileup stage currently annotates only (issue #97 phase 1). The tags are written either way; nothing filters on them." 1;;
-			*)   die "--pileup-filter must be 'off' (phase 1 annotates only)" 1;;
+			off|on) ;;
+			*) die "--pileup-filter must be 'off' or 'on'" 1;;
 		esac
 		shift
 		;;
@@ -628,6 +626,9 @@ check_empty_hashes ()
 
 
 parse_commandline "$@"
+# The pileup filter judges the pileup's own tags, so asking for it with the pileup switched off is a
+# contradiction; refuse it up front rather than run for hours and quietly apply nothing.
+[ "$_arg_pileup_filter" = on ] && [ "$_arg_pileup" = off ] && die "--pileup-filter on needs the pileup stage; drop '-pu off'" 1
 region_postfix=""
 if [ ! -z "${_arg_region}" ]; then
 	formatted_region=$(echo "${_arg_region}" | tr : _ | tr - _)
@@ -1735,6 +1736,7 @@ bash "$RDIR/post_process/finalize_vcf.sh" \
 	--pileup "$_arg_pileup" \
 	--pileup-provider "$_arg_pileup_provider" \
 	--pileup-depth "$_arg_pileup_depth" \
+	--pileup-filter "$_arg_pileup_filter" \
 	--subject-align "$_pileup_subject_align"
 _finalize_rc=$?
 set -e
