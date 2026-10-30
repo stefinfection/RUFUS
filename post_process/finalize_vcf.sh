@@ -17,6 +17,8 @@ usage() {
 Usage: finalize_vcf.sh --work-dir DIR --work-root DIR --generator NAME --subject-name NAME \
                        --formatted-region STR --region-postfix STR --ref FASTA --rufus-root DIR \
                        [--region REGION] [--mosaic TRUE|FALSE] [--threads N] [--controls a,b,c]
+                       [--pileup auto|off] [--pileup-provider NAME] [--pileup-depth N]
+                       [--pileup-filter off|on] [--subject-align BAM|CRAM]
 
 Consumes  $WORK_DIR/$GENERATOR.V2.overlap.hashcount.fastq.bam.vcf
 Produces  $WORK_ROOT/temp.RUFUS.Final.$SUBJECT_NAME$REGION_POSTFIX.vcf.gz (+ .csi)
@@ -31,7 +33,7 @@ EOF
 WORK_DIR=""; WORK_ROOT=""; ProbandGenerator=""; ProbandFileName=""
 formatted_region=""; region_postfix=""; _arg_ref=""; RDIR=""
 _arg_region=""; _arg_mosaic="FALSE"; _arg_threads=10; CONTROLS=()
-PILEUP=auto; PILEUP_PROVIDER=bcftools; PILEUP_DEPTH=10000; SUBJECT_ALIGN=""
+PILEUP=auto; PILEUP_PROVIDER=bcftools; PILEUP_DEPTH=10000; PILEUP_FILTER=off; SUBJECT_ALIGN=""
 
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -50,6 +52,7 @@ while [ $# -gt 0 ]; do
 		--pileup)           PILEUP="$2"; shift 2;;
 		--pileup-provider)  PILEUP_PROVIDER="$2"; shift 2;;
 		--pileup-depth)     PILEUP_DEPTH="$2"; shift 2;;
+		--pileup-filter)    PILEUP_FILTER="$2"; shift 2;;
 		--subject-align)    SUBJECT_ALIGN="$2"; shift 2;;
 		-h|--help)          usage;;
 		*) echo "finalize_vcf.sh: unknown argument '$1'" >&2; usage;;
@@ -62,6 +65,7 @@ for _req in WORK_DIR WORK_ROOT ProbandGenerator ProbandFileName formatted_region
 		usage
 	fi
 done
+case "$PILEUP_FILTER" in off|on) ;; *) echo "finalize_vcf.sh: --pileup-filter must be 'off' or 'on'" >&2; usage;; esac
 
 # Early-stop channel back to the caller. Cleared on entry so a stale file from a previous run in the
 # same WORK_DIR can never be mistaken for this invocation's outcome.
@@ -248,8 +252,11 @@ bash ${RDIR}/post_process/add_hd_med.add_hd_af.sh "$CANON_VCF" "$SUBJECT_SAMPLE_
 # ---------------------------------------------------------------------------------------------
 # Pileup annotation (phase 1 of the pileup work, #97). INFORMANT, NOT ADJUDICATOR: this adds read
 # counts alongside the k-mer statistics and changes no FILTER, no genotype, and no existing value.
-# Nothing downstream acts on these numbers yet -- that is deliberate, so the two channels can be
-# compared on real data before either is trusted to decide anything.
+#
+# Pileup filter (phase 2, #91), only with --pileup-filter on: filter_from_pileup.sh then appends the
+# codes PSB / PMQ / PBQ to FILTER. Add-only -- no record is dropped and no other value changes -- and
+# with the default `off` this stage's output is exactly what it was before phase 2. The PASS gate ran
+# earlier in this script, so for now the codes can only land on calls that already passed interpret.
 #
 # Subject only. Control pileups belong to phase 3, and leaving them out here also avoids having to
 # map control roles onto VCF sample columns, which is reconstructed by filename surgery upstream and
@@ -286,11 +293,24 @@ if [ "$PILEUP" != "off" ]; then
 				--vcf "$PILEUP_IN" --out "$_pu_out" --table "$_pu_tsv"; then
 			PILEUP_IN="$_pu_out"
 			echo "Pileup: annotated $(bcftools view -H "$_pu_out" 2>/dev/null | wc -l) record(s) from $_pu_kind input." >&2
+			if [ "$PILEUP_FILTER" = on ]; then
+				_pf_out="$WORK_DIR/pileup_filtered.${formatted_region}.vcf.gz"
+				if bash "$RDIR/post_process/pileup/filter_from_pileup.sh" --vcf "$PILEUP_IN" --out "$_pf_out" \
+						--sample "$SUBJECT_SAMPLE_NAME" --kind "$_pu_kind"; then
+					PILEUP_IN="$_pf_out"
+				else
+					# Same policy as annotation: the calls are complete without it, so never lose the run.
+					echo "WARNING: pileup filter failed; continuing with annotated but unfiltered calls." >&2
+				fi
+			fi
 		else
 			echo "WARNING: pileup annotation failed; continuing without it. The k-mer calls are" >&2
-			echo "         unaffected -- nothing downstream reads these tags yet." >&2
+			echo "         unaffected, but no pileup filter codes can be applied." >&2
 		fi
 	fi
+fi
+if [ "$PILEUP_FILTER" = on ] && [ "$PILEUP_IN" = "$HDAF_VCF" ]; then
+	echo "WARNING: --pileup-filter on, but no pileup annotation was produced; no pileup filter codes applied." >&2
 fi
 
 # Sort
