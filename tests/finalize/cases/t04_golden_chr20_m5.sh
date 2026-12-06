@@ -11,7 +11,10 @@
 # Baseline was re-frozen when #98 landed: the canonical output stopped being atomized and gained
 # CO_ATOMS, and one real variant was recovered (chr20:2172408 TA>GG, whose second atom the control
 # carries -- the old any-atom behaviour emitted T>G alone, asserting a haplotype the subject does not
-# have). Any failure here now is a real regression.
+# have). Re-frozen again for header text only: the phase-0 KDP/KRO/KAO descriptions (FORMAT x3, INFO/KAO),
+# which the preserved input already carried; records unchanged. The input's SB header lines still predate
+# the strand-bias fix, because they were written by the interpret that produced it, not by this stage.
+# Any failure here now is a real regression.
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 R="${RUFUS_REG_TEST_FILES:-$REPO_ROOT/../resources/reg_test_files}"
@@ -36,7 +39,6 @@ GEN="$GEN" SUBJ="$SUBJ" REF="$R/ref/GCA_000001405.15_GRCh38_no_alt_analysis_set.
 EXTRA_BIND="$(cd "$R" && pwd)" \
 	run_finalize "$root" --controls "$CTRL" >"$root/log" 2>&1
 code=$?
-[ "$code" = 77 ] && { echo "  SKIP: no runner"; exit 0; }
 NEW="$root/temp.RUFUS.Final.$SUBJ.chr20.vcf.gz"
 [ -s "$NEW" ] || { fail "no final VCF (exit $code); see $root/log"; exit 1; }
 
