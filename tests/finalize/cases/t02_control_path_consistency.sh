@@ -24,7 +24,6 @@ for arm in withbam nocontrol; do
 	if [ "$arm" = withbam ]; then ctrl="$CONTROL"; else ctrl=""; fi
 	run_finalize "$root" --controls "$ctrl" >"$root/log" 2>&1
 	code=$?
-	[ "$code" = 77 ] && { echo "  SKIP: no runner"; exit 0; }
 	out="$root/temp.RUFUS.Final.t.bam.chr20.vcf.gz"
 	[ -s "$out" ] || { fail "$arm produced no final VCF (exit $code); see $root/log"; cp -r "$root" /tmp/t02_"$arm"_debug 2>/dev/null; exit 1; }
 	repr "$out" > "$TMP/$arm.repr"

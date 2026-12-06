@@ -17,7 +17,6 @@ for mode in off on; do
 	bash "$TESTS_DIR/make_input.sh" "$root/rufus_chr20/$GEN.V2.overlap.hashcount.fastq.bam.vcf" 2>/dev/null
 	run_finalize "$root" --controls "" --subject-align "$BAM" --pileup-filter "$mode" >"$root/log" 2>&1
 	code=$?
-	[ "$code" = 77 ] && { echo "  SKIP: no runner"; exit 0; }
 	[ -s "$root/temp.RUFUS.Final.t.bam.chr20.vcf.gz" ] || {
 		echo "  FAIL: no final VCF with --pileup-filter $mode (exit $code)"; tail -5 "$root/log" | sed 's/^/    /'; exit 1; }
 done

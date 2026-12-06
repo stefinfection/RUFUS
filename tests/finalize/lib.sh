@@ -10,8 +10,9 @@ FIXTURES="$REPO_ROOT/tests/functional/fixtures"
 FINALIZE="$REPO_ROOT/post_process/finalize_vcf.sh"
 
 # remove_coinheriteds.sh needs `vt`, which is only in the container. Run natively when vt is on PATH,
-# otherwise wrap in singularity. Override the image with RUFUS_SIF.
-RUFUS_SIF="${RUFUS_SIF:-/scratch/ucgd/lustre-labs/marth/resources/software/RUFUS/zenodo_images/rufus_latest.sif}"
+# otherwise wrap in singularity, using the image named by RUFUS_SIF. There is deliberately no default:
+# a default path once went stale and every case skipped while the suite still reported all passes.
+RUFUS_SIF="${RUFUS_SIF:-}"
 
 # run_finalize <work_root> <extra finalize args...>
 # Creates <work_root>/rufus_<region>/ and runs the stage against an input VCF the caller has already
@@ -27,7 +28,9 @@ run_finalize() {
 	if command -v vt >/dev/null 2>&1; then
 		"${cmd[@]}"
 	else
-		[ -e "$RUFUS_SIF" ] || { echo "SKIP: no vt on PATH and no image at $RUFUS_SIF" >&2; return 77; }
+		# A missing image is a failure, not a skip (77): the case cannot test anything without it.
+		[ -n "$RUFUS_SIF" ] || { echo "ERROR: no vt on PATH and RUFUS_SIF is not set" >&2; return 2; }
+		[ -e "$RUFUS_SIF" ] || { echo "ERROR: no vt on PATH and no image at $RUFUS_SIF" >&2; return 2; }
 		singularity exec --bind "$REPO_ROOT" --bind "$(dirname "$work_root")" \
 			${EXTRA_BIND:+--bind $EXTRA_BIND} "$RUFUS_SIF" "${cmd[@]}"
 	fi

@@ -10,8 +10,8 @@
 #   CONCORDANCE  the two call sets are byte-identical (CHROM/POS/REF/ALT)
 #   RECALL       both recover the planted somatic variants (so concordance isn't "both empty")
 #
-# Run directly:  bash f3_input_formats.sh
-# Or submit:     sbatch f3_input_formats.sh
+# Run directly:  RUFUS_SIF=<image.sif> bash f3_input_formats.sh
+# Or submit:     RUFUS_SIF=<image.sif> sbatch f3_input_formats.sh
 #SBATCH --account=ucgd-rw
 #SBATCH --partition=ucgd-rw
 #SBATCH --job-name=rufus_f3_formats
@@ -27,7 +27,7 @@ set -euo pipefail
 HERE="${FUNCTIONAL_CASES_DIR:-${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}}"
 FIX="$(cd "$HERE/../fixtures" 2>/dev/null && pwd)" || { echo "ERROR: cannot locate fixtures from HERE=$HERE"; exit 1; }
 DATA=/uufs/chpc.utah.edu/common/HIPAA/u0746015/marth_software/RUFUS/resources/reg_test_files
-SIF=${SIF:-/uufs/chpc.utah.edu/common/HIPAA/u0746015/marth_software/RUFUS/singularity_images/rufus_dev.sif}
+SIF=${RUFUS_SIF:+$(realpath -m "$RUFUS_SIF")}   # the image under test: required, no default, so a run always names what it tested
 OUTROOT=${OUTROOT:-$DATA/runs/f3_formats}
 THREADS=${SLURM_CPUS_PER_TASK:-8}
 
@@ -43,7 +43,9 @@ SOMATIC=$FIX/designed/somatic.vcf     # expected somatic loci
 
 module load apptainer 2>/dev/null || true
 command -v apptainer >/dev/null || { echo "ERROR: apptainer unavailable"; exit 1; }
-[ -f "$SIF" ] || { echo "ERROR: SIF not found: $SIF"; exit 1; }
+[ -n "$SIF" ] || { echo "ERROR: set RUFUS_SIF to the image under test, e.g. RUFUS_SIF=/path/to/rufus_dev.sif sbatch <case>.sh"; exit 1; }
+[ -f "$SIF" ] || { echo "ERROR: RUFUS_SIF not found: $SIF"; exit 1; }
+echo "image: $SIF ($(date -r "$SIF" "+%F %R"))"
 for f in "$REF" "$FIX/somatic/tumor.bam" "$FIX/somatic/tumor.cram" "$FIX/somatic/normal.bam" "$FIX/somatic/normal.cram"; do
   [ -f "$f" ] || { echo "ERROR: fixture missing: $f (run make_fixtures.sh)"; exit 1; }
 done

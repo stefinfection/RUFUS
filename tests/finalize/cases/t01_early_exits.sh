@@ -14,7 +14,6 @@ check() { # <name> <expected_reason> <expected_code> <setup>
 	eval "$setup"
 	run_finalize "$root" --controls "" >"$root/log" 2>&1
 	local got_code=$?
-	[ "$got_code" = 77 ] && { echo "  SKIP: $name (no runner)"; return 0; }
 	local got_reason; got_reason="$(cat "$root/rufus_chr20/.finalize_reason" 2>/dev/null || echo '<none>')"
 	if [ "$got_reason" = "$want_reason" ] && [ "$got_code" = "$want_code" ]; then
 		ok "$name -> $got_reason (exit $got_code)"

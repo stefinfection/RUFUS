@@ -16,7 +16,6 @@ root="$TMP/r"; mkdir -p "$root/rufus_chr20/Intermediates"
 bash "$TESTS_DIR/make_input.sh" "$root/rufus_chr20/$GEN.V2.overlap.hashcount.fastq.bam.vcf" 2>/dev/null
 run_finalize "$root" --controls "" >"$root/log" 2>&1
 code=$?
-[ "$code" = 77 ] && { echo "  SKIP: no runner"; exit 0; }
 out="$root/temp.RUFUS.Final.t.bam.chr20.vcf.gz"
 [ -s "$out" ] || { fail "no final VCF (exit $code)"; exit 1; }
 

@@ -6,12 +6,15 @@ fixture cases run in about a second, and the golden replay against real data tak
 end to end.
 
 ```
-bash tests/finalize/run_all.sh          # everything
-bash tests/finalize/run_all.sh t02      # one case, by name substring
+RUFUS_SIF=/path/to/rufus_dev.sif bash tests/finalize/run_all.sh          # everything
+RUFUS_SIF=/path/to/rufus_dev.sif bash tests/finalize/run_all.sh t02      # one case, by name substring
 ```
 
-`vt` lives only in the container, so the runner uses `singularity` automatically when `vt` is not on
-`PATH`. Override the image with `RUFUS_SIF=/path/to.sif`.
+`vt` lives only in the container, so when `vt` is not on `PATH` the cases run inside the image named by
+`RUFUS_SIF`. It has no default, so a run always names the build it tested: a default path once went
+stale and every case skipped while the suite reported all passes. The runner stops if it is unset or
+missing, prints the image it used, and reports cases that skip for missing local data as `skip=`, never
+as passes.
 
 ## Cases
 

@@ -29,7 +29,6 @@ want=$(grep -vc '^#' "$IN")
 
 run_finalize "$root" --controls "$CONTROL" >"$root/log" 2>&1
 code=$?
-[ "$code" = 77 ] && { echo "  SKIP: no runner"; exit 0; }
 
 rc=0
 if ! grep -q 'zero variant records' "$root/log"; then

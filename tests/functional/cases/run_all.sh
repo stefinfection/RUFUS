@@ -2,11 +2,20 @@
 # Submit every functional case (f1..fN), wait for them, and print a PASS/FAIL summary.
 # Runs on the login node — it only sbatch-submits, polls, and greps the RESULT lines.
 #
-#   bash run_all.sh
+#   RUFUS_SIF=/path/to/rufus_dev.sif bash run_all.sh
 #
+# RUFUS_SIF is required: there is no default image, so a run always names the build it tested.
+# sbatch exports the environment, so every case sees it.
 # Exit status is 0 only if every case passed (handy for scripting/CI).
 # The per-case SLURM logs (<jobname>_<jobid>.out) land in this dir and are git-ignored.
 set -uo pipefail   # NOT -e: we want to report a failing case, not abort on it
+
+# Resolve the image before the cd below, so a relative RUFUS_SIF means relative to where you ran this.
+# Check it here, before submitting, rather than letting every job fail on it separately.
+[ -n "${RUFUS_SIF:-}" ] || { echo "ERROR: set RUFUS_SIF to the image under test, e.g. RUFUS_SIF=/path/to/rufus_dev.sif bash run_all.sh"; exit 2; }
+[ -f "$RUFUS_SIF" ] || { echo "ERROR: RUFUS_SIF not found: $RUFUS_SIF"; exit 2; }
+RUFUS_SIF="$(cd "$(dirname "$RUFUS_SIF")" && pwd)/$(basename "$RUFUS_SIF")"; export RUFUS_SIF   # jobs run from other dirs
+echo "image: $RUFUS_SIF ($(date -r "$RUFUS_SIF" '+%F %R'))"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$HERE"   # so %x_%j.out logs land here and can be found by job id
